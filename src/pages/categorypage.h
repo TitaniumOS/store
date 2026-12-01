@@ -27,7 +27,6 @@ public:
     const std::string& title() const { return m_title; }
 
 protected:
-    void layout() override;
     void catalogChanged() override;
 
 private:
