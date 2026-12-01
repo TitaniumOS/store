@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.titanium.store</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>BSD-3-Clause</project_license>
+  <name>App Store</name>
+  <summary>Install, update and remove applications</summary>
+  <description>
+    <p>
+      The Titanium desktop's software store. Applications from the system's
+      repositories and from Flatpak remotes appear in one catalog, with the
+      descriptions, icons and screenshots their sources carry.
+    </p>
+    <p>
+      Installing, updating and removing goes through the package system
+      itself: native packages through PackageKit, Flatpaks through the
+      Flatpak system helper, each with its own authorization. The store
+      never runs as root.
+    </p>
+    <p>
+      A package file of your own -- a .deb, or a Flatpak bundle, reference
+      or repository -- opens in the store for inspection first: what it is,
+      and what installing it would do, before you decide.
+    </p>
+  </description>
+  <launchable type="desktop-id">titanium-store.desktop</launchable>
+  <icon type="stock">system-software-install</icon>
+  <categories>
+    <category>Settings</category>
+    <category>PackageManager</category>
+  </categories>
+  <provides>
+    <binary>titanium-store</binary>
+  </provides>
+  <developer id="io.github.titaniumos">
+    <name>Titanium</name>
+  </developer>
+  <url type="homepage">https://github.com/TitaniumOS/store</url>
+  <url type="bugtracker">https://github.com/TitaniumOS/store/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1" date="2026-12-01">
+      <description>
+        <p>The store's first release with the Titanium 0.2.0 desktop.</p>
+      </description>
+    </release>
+  </releases>
+</component>

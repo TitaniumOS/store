@@ -68,6 +68,12 @@ install(FILES
     data/flathub.flatpakrepo
     DESTINATION ${TITANIUM_STORE_DATA_DIR}
 )
+# The store's own AppStream metainfo, so the catalog it reads describes it
+# too: one first-party component, found by its desktop entry.
+install(FILES
+    data/org.titanium.store.metainfo.xml
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo
+)
 
 titanium_add_translations(titanium-store SOURCES src DESKTOP_FILES titanium-store.desktop)
 install(FILES

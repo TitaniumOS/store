@@ -1,8 +1,9 @@
 [Desktop Entry]
 Name=App Store
 Exec=/usr/bin/titanium-store
-Icon=software-store
+Icon=system-software-install
 Terminal=false
 Type=Application
 StartupNotify=true
 Categories=Settings;PackageManager;
+MimeType=application/vnd.debian.binary-package;application/x-deb;application/x-flatpak;application/vnd.flatpak.ref;application/vnd.flatpak.repo;
