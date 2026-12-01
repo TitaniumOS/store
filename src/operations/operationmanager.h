@@ -93,7 +93,6 @@ private:
     void runFlatpak(Task& task);
     void taskChanged(size_t index);
     void taskFinished(size_t index, bool success, const std::string& error);
-    const char* kindName(Kind kind) const;
 
     Catalog* m_catalog;
     FlatpakWorker* m_flatpak;
