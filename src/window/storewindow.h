@@ -14,6 +14,8 @@
 
 namespace store {
 
+namespace ui = titanium::ui;
+
 class StoreSidebar;
 class DiscoverPage;
 class CategoryPage;

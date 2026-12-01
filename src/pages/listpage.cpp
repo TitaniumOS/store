@@ -19,7 +19,7 @@ ListPage::ListPage(StoreWindow& store, std::string emptyMessage)
     m_scroll = addChild<ScrollView>();
     m_scroll->setLayoutHints({.fillWidth = true, .fillHeight = true, .stretch = 1});
     m_content = m_scroll->setContent<Column>();
-    m_content->setMargins(Margins::all(0, 10, 0, 20));
+    m_content->setMargins(Margins{0, 10, 0, 20});
     m_content->setSpacing(2);
 
     m_empty = addChild<Label>(m_emptyMessage);
@@ -27,13 +27,9 @@ ListPage::ListPage(StoreWindow& store, std::string emptyMessage)
     m_empty->setWrap(true);
     m_empty->setTextAlignment(Label::TextAlignment::Center);
     m_empty->setLayoutHints({.fillWidth = true, .alignment = Alignment::Center});
-    m_empty->setMargins(Margins::all(48, 24, 48, 24));
 
     // Every page follows the catalog and its operations on its own.
-    m_subscriptions.push_back(m_store.catalog().changed.connect([this] {
-        m_dirty = true;
-        requestLayout();
-    }));
+    m_subscriptions.push_back(m_store.catalog().changed.connect([this] { catalogChanged(); }));
     m_subscriptions.push_back(m_store.operations().changed.connect([this] {
         m_dirty = true;
         requestLayout();
@@ -42,7 +38,15 @@ ListPage::ListPage(StoreWindow& store, std::string emptyMessage)
 
 void ListPage::setRecords(const std::vector<std::string>& recordIds)
 {
+    if (recordIds == m_recordIds && !m_dirty)
+        return;
     m_recordIds = recordIds;
+    m_dirty = true;
+    requestLayout();
+}
+
+void ListPage::catalogChanged()
+{
     m_dirty = true;
     requestLayout();
 }

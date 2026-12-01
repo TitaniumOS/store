@@ -11,18 +11,18 @@ PackageKitState::PackageKitState(titanium::base::dbus::Connection* bus)
     : m_catalog(bus)
     , m_updates(bus)
 {
-    m_updates.changed.connect([this] {
+    m_subscriptions.push_back(m_updates.changed.connect([this] {
         m_updatable.clear();
         for (const titanium::packagekit::Package& package : m_updates.packages())
             m_updatable[package.name()] = package.version();
         changed.emit();
-    });
-    m_updates.installed.connect([this] {
+    }));
+    m_subscriptions.push_back(m_updates.installed.connect([this] {
         // The system changed underneath: what is installed now is not what
         // was listed before.
         if (m_installedAsked)
             listInstalled();
-    });
+    }));
 }
 
 void PackageKitState::load()

@@ -26,8 +26,8 @@ static LogCategory& flatpakLog()
 namespace {
 
 // One .flatpakrepo or .flatpakref file's contents, for the APIs that take
-// them as GBytes.
-g_autoptr(GBytes) fileBytes(const std::string& path, std::string* error)
+// them as GBytes. The caller owns the bytes.
+GBytes* fileBytes(const std::string& path, std::string* error)
 {
     gchar* contents = nullptr;
     gsize length = 0;

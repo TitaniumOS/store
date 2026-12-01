@@ -15,6 +15,8 @@
 
 namespace store {
 
+namespace ui = titanium::ui;
+
 class StoreWindow;
 
 // A page that lists applications: a scrolling column of rows, filled from
@@ -32,15 +34,18 @@ protected:
     void layout() override;
     void paint(ui::Painter& painter) override;
 
+    StoreWindow& m_store;
     ui::Column* content() const { return m_content; }
     ui::ScrollView* scroll() const { return m_scroll; }
     // Between the rows; a page adds its own headings and buttons first.
     void addRow(const std::string& recordId);
+    // The catalog changed under the page; the default refills the rows on
+    // the next layout, a page of its own queries overrides it.
+    virtual void catalogChanged();
 
 private:
     void rebuild();
 
-    StoreWindow& m_store;
     std::string m_emptyMessage;
     ui::ScrollView* m_scroll = nullptr;
     ui::Column* m_content = nullptr;

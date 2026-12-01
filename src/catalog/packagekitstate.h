@@ -5,6 +5,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 #include "base/dbus.h"
 #include "base/signal.h"
@@ -51,6 +52,7 @@ private:
     titanium::packagekit::Updates m_updates;
     std::map<std::string, std::string> m_installed;
     std::map<std::string, std::string> m_updatable;
+    std::vector<titanium::base::Subscription> m_subscriptions;
     bool m_installedAsked = false;
 };
 

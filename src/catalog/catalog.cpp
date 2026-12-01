@@ -284,6 +284,26 @@ std::vector<Catalog::Update> Catalog::updates() const
         }
         result.push_back(std::move(update));
     }
+
+    // The Flatpaks whose remote carries a newer build of the installed
+    // ref, once the check answered.
+    for (const FlatpakRefData& flatpak : m_flatpakUpdates) {
+        Update update;
+        update.flatpak = true;
+        update.flatpakRef = flatpak.ref;
+        update.newVersion = flatpak.branch;
+        const std::string name = refName(flatpak.ref);
+        const AppRecord* record = byId(name);
+        if (record) {
+            update.recordId = record->id;
+            update.name = record->name;
+        } else {
+            update.recordId = name.empty() ? flatpak.ref : name;
+            update.name = flatpak.name.empty() ? update.recordId : flatpak.name;
+        }
+        update.currentVersion = flatpak.branch;
+        result.push_back(std::move(update));
+    }
     return result;
 }
 

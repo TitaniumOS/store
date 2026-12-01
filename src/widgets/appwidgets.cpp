@@ -5,6 +5,7 @@
 
 #include <cmath>
 
+#include "base/i18n.h"
 #include "catalog/catalog.h"
 #include "operations/operationmanager.h"
 #include "ui/color_provider.h"
@@ -51,8 +52,7 @@ void AppIcon::paint(Painter& painter)
     const Theme& theme = Theme::current();
     const RectF plate = localRect();
     painter.fillRoundedRect(plate, plate.width / 5, theme.alternateBackground);
-    painter.drawRoundedRect(plate, plate.width / 5, Color{0, 0, 0, 0}, 1,
-                            color(ColorId::Border).withAlpha(0.6));
+    painter.strokeRoundedRect(plate, plate.width / 5, color(ColorId::Border).withAlpha(0.6));
 }
 
 SectionHeading::SectionHeading(std::string text)
@@ -153,7 +153,7 @@ void InstallButton::paint(Painter& painter)
                                           : color(ColorId::ButtonBackground));
         m_label->setColor(ColorId::Text);
     }
-    painter.drawRoundedRect(bounds, radius, Color{0, 0, 0, 0}, 1, color(ColorId::Border).withAlpha(0.5));
+    painter.strokeRoundedRect(bounds, radius, color(ColorId::Border).withAlpha(0.5), 1);
 }
 
 void InstallButton::pointerEnter()
@@ -221,7 +221,7 @@ void AppListRow::setRecord(const std::string& recordId)
     else if (!record->flatpaks.empty())
         detail = record->flatpaks.front().remote;
     if (record->updateAvailable() && !detail.empty())
-        detail += " · " + tr("Update available");
+        detail += std::string(" · ") + tr("Update available");
     m_detail->setText(detail);
     updateButton();
     requestLayout();

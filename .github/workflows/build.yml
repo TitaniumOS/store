@@ -1,0 +1,14 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: titaniumos/.github/.github/workflows/build.yml@main
+    with:
+      dependencies: icons titanium-toolkit titanium-framework
+      packages: libappstream-dev libflatpak-dev libglib2.0-dev

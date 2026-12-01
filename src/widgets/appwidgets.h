@@ -13,6 +13,8 @@
 
 namespace store {
 
+namespace ui = titanium::ui;
+
 class StoreWindow;
 
 // An application's icon: whatever the record offers -- a themed name, a
@@ -66,10 +68,11 @@ public:
     void setLabel(const std::string& label);
     void setDestructive(bool destructive);
 
+    titanium::ui::SizeF sizeHint() const override;
+
     std::function<void()> onClicked;
 
 protected:
-    titanium::ui::SizeF sizeHint() const override;
     bool acceptsPointer() const override { return true; }
     void layout() override;
     void paint(titanium::ui::Painter& painter) override;

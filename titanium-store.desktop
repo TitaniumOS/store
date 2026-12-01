@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=App Store
+Exec=/usr/bin/titanium-store
+Icon=software-store
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=Settings;PackageManager;
