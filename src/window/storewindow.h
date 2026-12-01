@@ -10,6 +10,7 @@
 #include "backends/flatpakworker.h"
 #include "catalog/catalog.h"
 #include "operations/operationmanager.h"
+#include "base/dbus.h"
 #include "base/signal.h"
 #include "ui/window.h"
 

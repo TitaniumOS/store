@@ -36,6 +36,35 @@ using namespace titanium;
 
 namespace store {
 
+namespace {
+
+// What a finished task says in the notification centre: the verb of its
+// kind in the past tense, or the failure in the backend's own words.
+std::string taskSummary(const OperationManager::Task& task, bool* failed)
+{
+    using OperationManager::Kind;
+    *failed = task.state == OperationManager::Task::State::Failed;
+    if (*failed)
+        return task.name;
+    switch (task.kind) {
+    case Kind::InstallNative:
+    case Kind::InstallLocalDeb:
+    case Kind::InstallFlatpak:
+    case Kind::InstallFlatpakRef:
+    case Kind::InstallFlatpakBundle:
+        return titanium::i18n::format(tr("{name} installed"), {{"name", task.name}});
+    case Kind::UpdateNative:
+    case Kind::UpdateFlatpak:
+        return titanium::i18n::format(tr("{name} updated"), {{"name", task.name}});
+    case Kind::RemoveNative:
+    case Kind::RemoveFlatpak:
+        return titanium::i18n::format(tr("{name} removed"), {{"name", task.name}});
+    }
+    return task.name;
+}
+
+} // namespace
+
 // The window's root: the sidebar, its divider, and the page column with
 // its header. The page itself is swapped by StoreWindow.
 class StoreWindow::Root : public View
@@ -430,31 +459,6 @@ void launchApplication(const std::string& desktopId)
     if (!entry)
         return;
     runtime.send("launchApplication", entry->path, std::vector<std::string>{}, std::string());
-}
-
-// What a finished task says in the notification centre: the verb of its
-// kind in the past tense, or the failure in the backend's own words.
-std::string taskSummary(const store::OperationManager::Task& task, bool* failed)
-{
-    using store::OperationManager;
-    *failed = task.state == OperationManager::Task::State::Failed;
-    if (*failed)
-        return task.name;
-    switch (task.kind) {
-    case OperationManager::Kind::InstallNative:
-    case OperationManager::Kind::InstallLocalDeb:
-    case OperationManager::Kind::InstallFlatpak:
-    case OperationManager::Kind::InstallFlatpakRef:
-    case OperationManager::Kind::InstallFlatpakBundle:
-        return titanium::i18n::format(tr("{name} installed"), {{"name", task.name}});
-    case OperationManager::Kind::UpdateNative:
-    case OperationManager::Kind::UpdateFlatpak:
-        return titanium::i18n::format(tr("{name} updated"), {{"name", task.name}});
-    case OperationManager::Kind::RemoveNative:
-    case OperationManager::Kind::RemoveFlatpak:
-        return titanium::i18n::format(tr("{name} removed"), {{"name", task.name}});
-    }
-    return task.name;
 }
 
 } // namespace
