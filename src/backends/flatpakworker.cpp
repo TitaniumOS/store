@@ -219,7 +219,10 @@ FlatpakInstallation* openInstallation(bool system, std::string* error)
     g_autoptr(GError) openError = nullptr;
     FlatpakInstallation* installation = system ? flatpak_installation_new_system(nullptr, &openError)
                                                : flatpak_installation_new_user(nullptr, &openError);
-    if (!installation)
+    // The error is optional: a caller that only wants to know whether an
+    // installation exists passes none, and a machine without one -- a fresh
+    // system, before anything installed a Flatpak -- must not crash it.
+    if (!installation && error)
         *error = openError ? openError->message : "cannot reach the installation";
     return installation;
 }

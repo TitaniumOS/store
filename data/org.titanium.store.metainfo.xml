@@ -42,11 +42,13 @@
     <release version="0.1.1" date="2026-12-02">
       <description>
         <p>
-          The startup crash of 0.1 corrected: the catalog's record set is
+          The startup crashes of 0.1 corrected. The catalog's record set is
           now owned so that no refresh or rebuild can invalidate what the
           window, the pages and the answers in flight still use, and the
           installed applications only a desktop entry describes are listed,
-          found and opened like every other.
+          found and opened like every other. The sources page no longer
+          crashes the store on a system where Flatpak is not set up yet:
+          asking whether an installation exists is answered, not fatal.
         </p>
       </description>
     </release>
