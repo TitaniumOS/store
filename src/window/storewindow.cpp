@@ -42,7 +42,7 @@ namespace {
 // kind in the past tense, or the failure in the backend's own words.
 std::string taskSummary(const OperationManager::Task& task, bool* failed)
 {
-    using OperationManager::Kind;
+    using Kind = OperationManager::Kind;
     *failed = task.state == OperationManager::Task::State::Failed;
     if (*failed)
         return task.name;

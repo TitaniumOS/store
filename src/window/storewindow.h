@@ -88,7 +88,7 @@ private:
     // The notification the next one replaces; 0 replaces nothing. The call
     // on its way dies with the window, before its answer could arrive.
     uint32_t m_notificationId = 0;
-    titanium::base::PendingCall m_notificationCall;
+    titanium::base::dbus::PendingCall m_notificationCall;
 };
 
 } // namespace store
