@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "base/application_registry.h"
+#include "base/dbus.h"
 #include "base/timer.h"
 #include "pages/appdetailspage.h"
 #include "pages/categorypage.h"
@@ -260,6 +261,20 @@ StoreWindow::StoreWindow()
                                           base::dbus::Connection::system(), m_flatpak.get());
     m_operations = std::make_unique<OperationManager>(m_catalog.get(), m_flatpak.get());
 
+    // A finished operation says so in the notification centre too, through
+    // the session's server; each one replaces the last, so the centre holds
+    // the store's most recent answer and never a pile of them.
+    m_subscriptions.push_back(m_operations->finished.connect([this](size_t index) {
+        const std::vector<OperationManager::Task>& tasks = m_operations->tasks();
+        if (index >= tasks.size())
+            return;
+        const OperationManager::Task& task = tasks[index];
+        if (task.state != OperationManager::Task::State::Done
+            && task.state != OperationManager::Task::State::Failed)
+            return;
+        notifyFinished(task);
+    }));
+
     m_root = new Root(*this);
     m_sidebar = m_root->sidebar();
     m_window->setContentView(std::unique_ptr<View>(m_root));
@@ -279,6 +294,35 @@ StoreWindow::StoreWindow()
 }
 
 StoreWindow::~StoreWindow() = default;
+
+void StoreWindow::notifyFinished(const OperationManager::Task& task)
+{
+    // The session's notification server, if one is running; a session
+    // without one simply does not see this.
+    base::dbus::Connection* bus = base::dbus::Connection::session();
+    if (!bus)
+        return;
+    base::dbus::Proxy server(bus, "org.freedesktop.Notifications",
+                             "/org/freedesktop/Notifications", "org.freedesktop.Notifications");
+    server.setTimeout(std::chrono::seconds(2));
+
+    bool failed = false;
+    const std::string summary = taskSummary(task, &failed);
+    const std::string body = failed ? task.status : task.detail;
+    base::dbus::VariantMap hints {
+            {"urgency", base::dbus::Variant(uint8_t(0))},
+            {"desktop-entry", base::dbus::Variant(std::string("titanium-store"))},
+    };
+    m_notificationCall = server.callAsync(
+            "Notify",
+            [this](const base::dbus::Reply& reply) {
+                if (!reply.isError())
+                    m_notificationId = reply.value<uint32_t>().value_or(0);
+            },
+            std::string("Titanium App Store"), m_notificationId,
+            std::string("system-software-install"), summary, body,
+            std::vector<std::string>{}, hints, int32_t(-1));
+}
 
 void StoreWindow::buildPages()
 {
@@ -386,6 +430,31 @@ void launchApplication(const std::string& desktopId)
     if (!entry)
         return;
     runtime.send("launchApplication", entry->path, std::vector<std::string>{}, std::string());
+}
+
+// What a finished task says in the notification centre: the verb of its
+// kind in the past tense, or the failure in the backend's own words.
+std::string taskSummary(const store::OperationManager::Task& task, bool* failed)
+{
+    using store::OperationManager;
+    *failed = task.state == OperationManager::Task::State::Failed;
+    if (*failed)
+        return task.name;
+    switch (task.kind) {
+    case OperationManager::Kind::InstallNative:
+    case OperationManager::Kind::InstallLocalDeb:
+    case OperationManager::Kind::InstallFlatpak:
+    case OperationManager::Kind::InstallFlatpakRef:
+    case OperationManager::Kind::InstallFlatpakBundle:
+        return titanium::i18n::format(tr("{name} installed"), {{"name", task.name}});
+    case OperationManager::Kind::UpdateNative:
+    case OperationManager::Kind::UpdateFlatpak:
+        return titanium::i18n::format(tr("{name} updated"), {{"name", task.name}});
+    case OperationManager::Kind::RemoveNative:
+    case OperationManager::Kind::RemoveFlatpak:
+        return titanium::i18n::format(tr("{name} removed"), {{"name", task.name}});
+    }
+    return task.name;
 }
 
 } // namespace

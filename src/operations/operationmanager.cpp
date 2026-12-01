@@ -150,11 +150,13 @@ void OperationManager::runNative(Task& task)
         m_nativeRunning = false;
         const bool success = result.success;
         const bool cancelled = result.cancelled;
-        // The authorization the user dismissed is not a failure to report.
-        std::string error = result.error;
+        // The authorization the user dismissed is neither a failure nor a
+        // completion: nothing was changed, by the user's own choice, so the
+        // task ends as cancelled rather than claiming it was done.
         if (result.errorCode == titanium::packagekit::Transaction::kErrorNotAuthorized)
-            error.clear();
-        taskFinished(index, success || cancelled, error);
+            taskFinished(index, false, "cancelled");
+        else
+            taskFinished(index, success || cancelled, result.error);
         // What is installed changed; the catalog follows its own answer.
         m_catalog->packageKit().load();
         runNext();

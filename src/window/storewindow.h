@@ -10,6 +10,7 @@
 #include "backends/flatpakworker.h"
 #include "catalog/catalog.h"
 #include "operations/operationmanager.h"
+#include "base/signal.h"
 #include "ui/window.h"
 
 namespace store {
@@ -63,6 +64,8 @@ public:
 private:
     class Root;
     void buildPages();
+    // A task's ending in the session's notification centre.
+    void notifyFinished(const OperationManager::Task& task);
 
     std::unique_ptr<ui::Window> m_window;
     std::unique_ptr<FlatpakWorker> m_flatpak;
@@ -80,6 +83,11 @@ private:
     SideloadPage* m_sideload = nullptr;
     std::string m_currentSection;
     std::string m_searchTerms;
+    std::vector<titanium::base::Subscription> m_subscriptions;
+    // The notification the next one replaces; 0 replaces nothing. The call
+    // on its way dies with the window, before its answer could arrive.
+    uint32_t m_notificationId = 0;
+    titanium::base::PendingCall m_notificationCall;
 };
 
 } // namespace store
