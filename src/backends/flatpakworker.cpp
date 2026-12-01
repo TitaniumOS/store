@@ -57,6 +57,13 @@ class FlatpakWorker::Thread
 public:
     explicit Thread(EventLoop* loop)
         : m_loop(loop)
+        // The context is made before the thread starts, so its address is
+        // fixed from construction: whatever posts a job wakes the very
+        // context this thread iterates, even a job posted before the
+        // thread first runs. A wakeup that arrives early is not lost --
+        // GLib keeps it signalled, and the next blocking iteration
+        // returns at once.
+        , m_context(g_main_context_new())
     {
         m_thread = std::thread([this] { run(); });
     }
@@ -70,10 +77,9 @@ public:
         g_main_context_wakeup(m_context);
         if (m_thread.joinable())
             m_thread.join();
-        if (m_context) {
-            g_main_context_pop_thread_default(m_context);
-            g_main_context_unref(m_context);
-        }
+        // The context was pushed and popped on the thread itself, in
+        // run(); nothing uses it once that thread has ended.
+        g_main_context_unref(m_context);
     }
 
     void post(std::function<void()> job)
@@ -113,7 +119,17 @@ public:
                          GCallback(+[](FlatpakTransaction*, FlatpakTransactionOperation*,
                                        FlatpakTransactionProgress* progress, gpointer data) {
                              auto* self = static_cast<Thread*>(data);
-                             if (!self->m_onProgress)
+                             // The sink is taken under the lock and carried
+                             // into the reply by value: the reply runs on
+                             // the UI loop, where neither this thread's
+                             // members nor this thread itself are safe to
+                             // touch.
+                             std::function<void(FlatpakProgress)> sink;
+                             {
+                                 std::lock_guard lock(self->m_mutex);
+                                 sink = self->m_onProgress;
+                             }
+                             if (!sink)
                                  return;
                              FlatpakProgress report;
                              char* status = flatpak_transaction_progress_get_status(progress);
@@ -124,10 +140,7 @@ public:
                              report.percent = flatpak_transaction_progress_get_progress(progress);
                              if (flatpak_transaction_progress_get_is_estimating(progress))
                                  report.percent = -1;
-                             self->answer([self, report] {
-                                 if (self->m_onProgress)
-                                     self->m_onProgress(report);
-                             });
+                             self->answer([sink = std::move(sink), report] { sink(report); });
                          }),
                          this);
 
@@ -160,7 +173,9 @@ public:
 private:
     void run()
     {
-        m_context = g_main_context_new();
+        // The thread's own default context, pushed and popped here, on
+        // this thread: GLib's thread-default stack is per thread, so the
+        // push of run() and the pop below must not happen anywhere else.
         g_main_context_push_thread_default(m_context);
         while (true) {
             {
@@ -184,6 +199,7 @@ private:
                 continue;
             g_main_context_iteration(m_context, TRUE);
         }
+        g_main_context_pop_thread_default(m_context);
     }
 
     EventLoop* m_loop;

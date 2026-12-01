@@ -64,10 +64,10 @@ void CategoryPage::refresh()
 {
     std::vector<std::string> ids;
     if (m_searching) {
-        for (const AppRecord* record : m_store.catalog().search(m_search))
+        for (const std::shared_ptr<const AppRecord>& record : m_store.catalog().search(m_search))
             ids.push_back(record->id);
     } else {
-        for (const AppRecord* record : m_store.catalog().ofCategory(m_category))
+        for (const std::shared_ptr<const AppRecord>& record : m_store.catalog().ofCategory(m_category))
             ids.push_back(record->id);
     }
     setRecords(ids);

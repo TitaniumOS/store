@@ -156,11 +156,11 @@ void DiscoverPage::refresh()
     m_empty->setVisible(false);
 
     Catalog& catalog = m_store.catalog();
-    const std::vector<const AppRecord*> featured = catalog.featured();
+    const std::vector<std::shared_ptr<const AppRecord>> featured = catalog.featured();
     if (!featured.empty()) {
         auto* heading = m_content->addChild<SectionHeading>(tr("Featured"));
         m_dynamic.push_back(heading);
-        for (const AppRecord* record : featured) {
+        for (const std::shared_ptr<const AppRecord>& record : featured) {
             AppListRow* row = m_content->addChild<AppListRow>(m_store);
             row->setLayoutHints({.fillWidth = true, .preferredHeight = 58});
             row->setRecord(record->id);

@@ -465,7 +465,9 @@ void launchApplication(const std::string& desktopId)
 
 void StoreWindow::primaryAction(const std::string& recordId)
 {
-    const AppRecord* record = m_catalog->byId(recordId);
+    // Shared ownership: the answers PackageKit gives later still hold the
+    // record they were asked about, whatever rebuilds happen in between.
+    std::shared_ptr<const AppRecord> record = m_catalog->byId(recordId);
     if (!record || m_operations->isBusy(recordId))
         return;
 
@@ -554,7 +556,7 @@ void StoreWindow::primaryAction(const std::string& recordId)
 
 void StoreWindow::removeRecord(const std::string& recordId)
 {
-    const AppRecord* record = m_catalog->byId(recordId);
+    std::shared_ptr<const AppRecord> record = m_catalog->byId(recordId);
     if (!record || !record->installed() || m_operations->isBusy(recordId))
         return;
 

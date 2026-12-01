@@ -4,6 +4,7 @@
 #pragma once
 
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "catalog/apprecord.h"
 #include "catalog/appstreamsource.h"
 #include "catalog/packagekitstate.h"
+#include "catalog/recordbuilder.h"
 
 namespace store {
 
@@ -26,6 +28,11 @@ namespace store {
 // they are the same application: an AppStream component id, a package
 // name the component names, or a Flatpak ref the metadata carries. Never
 // a display name.
+//
+// The records are shared-owned: the catalog holds the authoritative set,
+// and every answer hands out shared ownership, so a record the UI shows,
+// a page holds or an asynchronous answer still uses stays valid however
+// the catalog is rebuilt underneath it.
 class Catalog
 {
 public:
@@ -47,19 +54,21 @@ public:
     State state() const { return m_state; }
 
     // Every record, sorted by name.
-    const std::vector<AppRecord>& records() const { return m_records; }
-    const AppRecord* byId(const std::string& id) const;
+    const std::vector<std::shared_ptr<const AppRecord>>& records() const { return m_records; }
+    // The record of that id, or null; the applications only a desktop
+    // entry describes answer too.
+    std::shared_ptr<const AppRecord> byId(const std::string& id) const;
 
     // The curated landing page: the entries of `featured` that exist in
     // the catalog, in its order.
-    std::vector<const AppRecord*> featured() const;
+    std::vector<std::shared_ptr<const AppRecord>> featured() const;
     // One AppStream main category, sorted by name.
-    std::vector<const AppRecord*> ofCategory(const std::string& category) const;
+    std::vector<std::shared_ptr<const AppRecord>> ofCategory(const std::string& category) const;
     // What is installed, catalog records and desktop entries alike.
-    std::vector<const AppRecord*> installedApplications() const;
+    std::vector<std::shared_ptr<const AppRecord>> installedApplications() const;
     // The searches of the search field: every term must match somewhere,
     // and where it matches decides the order.
-    std::vector<const AppRecord*> search(const std::string& terms) const;
+    std::vector<std::shared_ptr<const AppRecord>> search(const std::string& terms) const;
 
     // The system's native update candidates, as the updates page lists
     // them, and the installed Flatpaks with an update to their branch.
@@ -104,24 +113,20 @@ private:
     AppStreamSource m_appStream;
     PackageKitState m_packageKit;
     FlatpakWorker* m_flatpak;
-    std::vector<AppRecord> m_records;
-    std::map<std::string, size_t> m_byId;
+    // The authoritative record set, sorted by name, and its lookup.
+    std::vector<std::shared_ptr<const AppRecord>> m_records;
+    std::map<std::string, std::shared_ptr<const AppRecord>> m_byId;
+    // The records the sources describe, the desktop's own entries not
+    // counted: a catalog exists only where a source says so.
+    std::size_t m_sourcedRecords = 0;
     std::vector<SoftwareSource> m_sources;
     std::vector<std::string> m_featured;
     std::vector<FlatpakRefData> m_flatpakInstalled;
     std::vector<FlatpakRefData> m_flatpakUpdates;
     std::vector<SoftwareSource> m_flatpakSources;
     // The desktop entries that are installed, by id: name and icon for
-    // what no catalog record carries.
-    struct DesktopApplication
-    {
-        std::string id;
-        std::string name;
-        std::string icon;
-    };
-    std::vector<DesktopApplication> m_desktopApplications;
-    // Records for installed applications no source describes.
-    mutable std::vector<AppRecord> m_localRecords;
+    // the records no source describes.
+    std::vector<DesktopEntryRecord> m_desktopApplications;
     std::vector<titanium::base::Subscription> m_subscriptions;
     State m_state = State::Loading;
     bool m_appStreamReady = false;

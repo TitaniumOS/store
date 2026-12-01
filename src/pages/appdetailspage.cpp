@@ -131,7 +131,7 @@ void AppDetailsPage::refresh()
         delete m_content->takeChild(view).release();
     m_dynamic.clear();
 
-    const AppRecord* record = m_store.catalog().byId(m_recordId);
+    std::shared_ptr<const AppRecord> record = m_store.catalog().byId(m_recordId);
     if (!record)
         return;
 

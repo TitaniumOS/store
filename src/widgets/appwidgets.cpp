@@ -204,7 +204,7 @@ AppListRow::AppListRow(StoreWindow& store)
 void AppListRow::setRecord(const std::string& recordId)
 {
     m_recordId = recordId;
-    const AppRecord* record = m_store.catalog().byId(recordId);
+    std::shared_ptr<const AppRecord> record = m_store.catalog().byId(recordId);
     if (!record) {
         setVisible(false);
         return;
@@ -229,7 +229,7 @@ void AppListRow::setRecord(const std::string& recordId)
 
 void AppListRow::updateButton()
 {
-    const AppRecord* record = m_store.catalog().byId(m_recordId);
+    std::shared_ptr<const AppRecord> record = m_store.catalog().byId(m_recordId);
     if (!record)
         return;
     if (m_store.operations().isBusy(m_recordId)) {

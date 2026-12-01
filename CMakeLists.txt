@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(titanium-store
-    VERSION 0.1
+    VERSION 0.1.1
     LANGUAGES C CXX
 )
 
@@ -33,6 +33,7 @@ add_library(store-core STATIC
     src/catalog/appstreamsource.cpp
     src/catalog/catalog.cpp
     src/catalog/packagekitstate.cpp
+    src/catalog/recordbuilder.cpp
     src/operations/operationmanager.cpp
     src/widgets/appwidgets.cpp
     src/window/storewindow.cpp
@@ -80,3 +81,7 @@ install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/titanium-store.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )
+
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

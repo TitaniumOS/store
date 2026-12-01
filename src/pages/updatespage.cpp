@@ -34,7 +34,7 @@ public:
         : m_store(store)
         , m_update(update)
     {
-        const AppRecord* record = store.catalog().byId(update.recordId);
+        std::shared_ptr<const AppRecord> record = store.catalog().byId(update.recordId);
         m_icon = addChild<AppIcon>(40);
         m_icon->setIcon(record ? record->icon : std::string());
         m_name = addChild<Label>(update.name);

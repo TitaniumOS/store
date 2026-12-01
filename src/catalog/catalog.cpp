@@ -53,11 +53,6 @@ std::string refName(const std::string& ref)
     return ref.substr(first + 1, second - first - 1);
 }
 
-bool byName(const AppRecord& a, const AppRecord& b)
-{
-    return strings::compare(a.name, b.name) < 0;
-}
-
 } // namespace
 
 Catalog::Catalog(EventLoop* loop, titanium::base::dbus::Connection* systemBus, FlatpakWorker* flatpak)
@@ -124,7 +119,7 @@ void Catalog::refreshInstalled()
     ApplicationRegistry& registry = ApplicationRegistry::instance();
     m_desktopApplications.clear();
     for (const std::shared_ptr<const DesktopEntry>& entry : registry.applications()) {
-        DesktopApplication application;
+        DesktopEntryRecord application;
         application.id = entry->id;
         application.name = entry->name;
         application.icon = entry->icon;
@@ -139,31 +134,31 @@ void Catalog::refreshInstalled()
     rebuild();
 }
 
-const AppRecord* Catalog::byId(const std::string& id) const
+std::shared_ptr<const AppRecord> Catalog::byId(const std::string& id) const
 {
     const auto found = m_byId.find(id);
-    return found == m_byId.end() ? nullptr : &m_records[found->second];
+    return found == m_byId.end() ? nullptr : found->second;
 }
 
-std::vector<const AppRecord*> Catalog::featured() const
+std::vector<std::shared_ptr<const AppRecord>> Catalog::featured() const
 {
     // The curated list is a small file shipped with the store; only what
     // the catalog actually carries is shown, in its order.
-    std::vector<const AppRecord*> result;
+    std::vector<std::shared_ptr<const AppRecord>> result;
     for (const std::string& id : m_featured) {
-        if (const AppRecord* record = byId(id))
-            result.push_back(record);
+        if (std::shared_ptr<const AppRecord> record = byId(id))
+            result.push_back(std::move(record));
     }
     return result;
 }
 
-std::vector<const AppRecord*> Catalog::ofCategory(const std::string& category) const
+std::vector<std::shared_ptr<const AppRecord>> Catalog::ofCategory(const std::string& category) const
 {
-    std::vector<const AppRecord*> result;
-    for (const AppRecord& record : m_records) {
-        for (const std::string& candidate : record.categories) {
+    std::vector<std::shared_ptr<const AppRecord>> result;
+    for (const std::shared_ptr<const AppRecord>& record : m_records) {
+        for (const std::string& candidate : record->categories) {
             if (candidate == category) {
-                result.push_back(&record);
+                result.push_back(record);
                 break;
             }
         }
@@ -171,34 +166,25 @@ std::vector<const AppRecord*> Catalog::ofCategory(const std::string& category) c
     return result;
 }
 
-std::vector<const AppRecord*> Catalog::installedApplications() const
+std::vector<std::shared_ptr<const AppRecord>> Catalog::installedApplications() const
 {
-    std::vector<const AppRecord*> result;
-    for (const AppRecord& record : m_records) {
-        if (record.installed())
-            result.push_back(&record);
+    // The installed records of the set, sorted by name. The records no
+    // source describes are part of the set -- rebuilt with it, found by
+    // their id -- so this reads only: nothing it hands out can dangle,
+    // whatever rebuilds happen next.
+    std::vector<std::shared_ptr<const AppRecord>> result;
+    for (const std::shared_ptr<const AppRecord>& record : m_records) {
+        if (record->installed())
+            result.push_back(record);
     }
-    // Applications no catalog record carries: local ones the desktop knows.
-    m_localRecords.clear();
-    for (const DesktopApplication& application : m_desktopApplications) {
-        if (byId(application.id))
-            continue;
-        AppRecord record;
-        record.id = application.id;
-        record.desktopId = application.id;
-        record.name = application.name;
-        record.icon = application.icon;
-        record.nativeInstalled = true; // A desktop entry of the system's own.
-        m_localRecords.push_back(std::move(record));
-        result.push_back(&m_localRecords.back());
-    }
-    std::sort(result.begin(), result.end(), [](const AppRecord* a, const AppRecord* b) {
+    std::sort(result.begin(), result.end(), [](const std::shared_ptr<const AppRecord>& a,
+                                               const std::shared_ptr<const AppRecord>& b) {
         return strings::compare(a->name, b->name) < 0;
     });
     return result;
 }
 
-std::vector<const AppRecord*> Catalog::search(const std::string& terms) const
+std::vector<std::shared_ptr<const AppRecord>> Catalog::search(const std::string& terms) const
 {
     // Every term must match; where the first one matches decides the rank,
     // and the name settles equal ranks. No invented popularity.
@@ -216,26 +202,26 @@ std::vector<const AppRecord*> Catalog::search(const std::string& terms) const
 
     struct Ranked
     {
-        const AppRecord* record;
+        std::shared_ptr<const AppRecord> record;
         int rank;
     };
     std::vector<Ranked> ranked;
-    for (const AppRecord& record : m_records) {
+    for (const std::shared_ptr<const AppRecord>& record : m_records) {
         int rank = -1;
         bool every = true;
         for (const std::string& one : split) {
-            if (startsWith(record.name, one))
+            if (startsWith(record->name, one))
                 rank = std::max(rank, 0);
-            else if (contains(record.name, one))
+            else if (contains(record->name, one))
                 rank = std::max(rank, 1);
-            else if (contains(record.summary, one))
+            else if (contains(record->summary, one))
                 rank = std::max(rank, 2);
-            else if (std::any_of(record.keywords.begin(), record.keywords.end(),
+            else if (std::any_of(record->keywords.begin(), record->keywords.end(),
                                  [&one](const std::string& keyword) { return contains(keyword, one); }))
                 rank = std::max(rank, 3);
-            else if (contains(record.description, one))
+            else if (contains(record->description, one))
                 rank = std::max(rank, 4);
-            else if (contains(record.id, one))
+            else if (contains(record->id, one))
                 rank = std::max(rank, 5);
             else {
                 every = false;
@@ -243,14 +229,14 @@ std::vector<const AppRecord*> Catalog::search(const std::string& terms) const
             }
         }
         if (every)
-            ranked.push_back({&record, rank});
+            ranked.push_back({record, rank});
     }
     std::sort(ranked.begin(), ranked.end(), [](const Ranked& a, const Ranked& b) {
         if (a.rank != b.rank)
             return a.rank < b.rank;
         return strings::compare(a.record->name, b.record->name) < 0;
     });
-    std::vector<const AppRecord*> result;
+    std::vector<std::shared_ptr<const AppRecord>> result;
     result.reserve(ranked.size());
     for (const Ranked& entry : ranked)
         result.push_back(entry.record);
@@ -268,10 +254,10 @@ std::vector<Catalog::Update> Catalog::updates() const
                 ? m_packageKit.installed().at(packageName) : std::string();
         // The record, where the catalog carries the package; its name and
         // id stand in where it does not.
-        const AppRecord* record = nullptr;
-        for (const AppRecord& candidate : m_records) {
-            if (candidate.native && candidate.native->packageName == packageName) {
-                record = &candidate;
+        std::shared_ptr<const AppRecord> record;
+        for (const std::shared_ptr<const AppRecord>& candidate : m_records) {
+            if (candidate->native && candidate->native->packageName == packageName) {
+                record = candidate;
                 break;
             }
         }
@@ -293,7 +279,7 @@ std::vector<Catalog::Update> Catalog::updates() const
         update.flatpakRef = flatpak.ref;
         update.newVersion = flatpak.branch;
         const std::string name = refName(flatpak.ref);
-        const AppRecord* record = byId(name);
+        std::shared_ptr<const AppRecord> record = byId(name);
         if (record) {
             update.recordId = record->id;
             update.name = record->name;
@@ -309,110 +295,23 @@ std::vector<Catalog::Update> Catalog::updates() const
 
 void Catalog::rebuild()
 {
-    m_records.clear();
-    m_byId.clear();
+    // The sources' answers, as plain data, to one pure builder: the set
+    // it answers owns every record, and the records the UI still holds
+    // from the previous set stay alive through this very assignment.
+    CatalogInputs inputs;
+    inputs.components = m_appStream.components();
+    inputs.installedPackages = m_packageKit.installed();
+    inputs.updatablePackages = m_packageKit.updatable();
+    inputs.flatpakInstalled = m_flatpakInstalled;
+    inputs.flatpakUpdates = m_flatpakUpdates;
+    inputs.desktopEntries = m_desktopApplications;
 
-    // One record per AppStream component; the packages and the Flatpak
-    // availability join it where the identities say they belong.
-    for (const AppStreamComponent& component : m_appStream.components()) {
-        AppRecord record;
-        record.id = component.id;
-        record.name = component.name;
-        record.summary = component.summary;
-        record.description = component.description;
-        record.developer = component.developer;
-        record.license = component.license;
-        record.homepage = component.homepage;
-        record.icon = component.icon;
-        record.screenshots = component.screenshots;
-        record.categories = component.categories;
-        record.keywords = component.keywords;
-        // The .desktop id of a desktop application is its component id.
-        record.desktopId = component.id;
+    const CatalogSet set = buildCatalogRecords(inputs);
+    m_records = std::move(set.records);
+    m_byId = std::move(set.byId);
+    m_sourcedRecords = set.sourced;
 
-        for (const std::string& packageName : component.pkgnames) {
-            if (m_packageKit.isInstalled(packageName)) {
-                record.nativeInstalled = true;
-                if (m_packageKit.updatable().count(packageName))
-                    record.nativeUpdate = true;
-                if (!record.installedVersion.empty())
-                    continue;
-                const auto installed = m_packageKit.installed().find(packageName);
-                if (installed != m_packageKit.installed().end())
-                    record.installedVersion = installed->second;
-            }
-            AppRecord::Native native;
-            native.packageName = packageName;
-            if (m_packageKit.updatable().count(packageName))
-                native.version = m_packageKit.updatable().at(packageName);
-            else if (m_packageKit.installed().count(packageName))
-                native.version = m_packageKit.installed().at(packageName);
-            record.native = std::move(native);
-        }
-
-        for (const std::string& flatpakRef : component.flatpakRefs) {
-            AppRecord::Flatpak flatpak;
-            flatpak.ref = flatpakRef;
-            const size_t last = flatpakRef.rfind('/');
-            flatpak.branch = last == std::string::npos ? std::string() : flatpakRef.substr(last + 1);
-            record.flatpaks.push_back(std::move(flatpak));
-        }
-
-        m_records.push_back(std::move(record));
-    }
-
-    // The installed Flatpaks join the records by ref, and say what is
-    // installed where the catalog had no idea.
-    for (const FlatpakRefData& installed : m_flatpakInstalled) {
-        const std::string name = refName(installed.ref);
-        AppRecord* record = nullptr;
-        for (AppRecord& candidate : m_records) {
-            bool match = candidate.id == name;
-            if (!match) {
-                for (const AppRecord::Flatpak& flatpak : candidate.flatpaks) {
-                    if (flatpak.ref == installed.ref) {
-                        match = true;
-                        break;
-                    }
-                }
-            }
-            if (match) {
-                record = &candidate;
-                break;
-            }
-        }
-        if (record) {
-            record->installedFlatpakRef = installed.ref;
-            record->installedFlatpakSystem = installed.system;
-            record->installedFlatpakBranch = installed.branch;
-        } else {
-            AppRecord fresh;
-            fresh.id = name;
-            fresh.name = installed.name;
-            fresh.desktopId = name;
-            fresh.installedFlatpakRef = installed.ref;
-            fresh.installedFlatpakSystem = installed.system;
-            fresh.installedFlatpakBranch = installed.branch;
-            m_records.push_back(std::move(fresh));
-        }
-    }
-
-    // The Flatpak updates, once their check answered, mark their records.
-    for (const FlatpakRefData& update : m_flatpakUpdates) {
-        const std::string name = refName(update.ref);
-        for (AppRecord& candidate : m_records) {
-            if (candidate.id != name && candidate.installedFlatpakRef != update.ref)
-                continue;
-            candidate.flatpakUpdate = true;
-            break;
-        }
-    }
-
-    std::sort(m_records.begin(), m_records.end(), byName);
-    for (size_t i = 0; i < m_records.size(); ++i)
-        m_byId[m_records[i].id] = i;
-
-    m_state = m_appStreamReady && !m_records.empty() ? State::Ready
+    m_state = m_appStreamReady && m_sourcedRecords > 0 ? State::Ready
               : m_appStreamReady ? State::Empty
                                  : State::Loading;
     changed.emit();

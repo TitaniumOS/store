@@ -39,6 +39,17 @@
   <url type="bugtracker">https://github.com/TitaniumOS/store/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.1" date="2026-12-02">
+      <description>
+        <p>
+          The startup crash of 0.1 corrected: the catalog's record set is
+          now owned so that no refresh or rebuild can invalidate what the
+          window, the pages and the answers in flight still use, and the
+          installed applications only a desktop entry describes are listed,
+          found and opened like every other.
+        </p>
+      </description>
+    </release>
     <release version="0.1" date="2026-12-01">
       <description>
         <p>The store's first release with the Titanium 0.2.0 desktop.</p>

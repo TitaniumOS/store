@@ -22,7 +22,7 @@ InstalledPage::InstalledPage(StoreWindow& store)
 void InstalledPage::refresh()
 {
     std::vector<std::string> ids;
-    for (const AppRecord* record : m_store.catalog().installedApplications())
+    for (const std::shared_ptr<const AppRecord>& record : m_store.catalog().installedApplications())
         ids.push_back(record->id);
     setRecords(ids);
 }
