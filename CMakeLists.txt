@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(titanium-store
-    VERSION 0.1.1
+    VERSION 0.1.2
     LANGUAGES C CXX
 )
 
@@ -32,6 +32,7 @@ add_library(store-core STATIC
     src/backends/flatpakworker.cpp
     src/catalog/appstreamsource.cpp
     src/catalog/catalog.cpp
+    src/catalog/descriptiontext.cpp
     src/catalog/packagekitstate.cpp
     src/catalog/recordbuilder.cpp
     src/operations/operationmanager.cpp

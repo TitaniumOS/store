@@ -39,6 +39,22 @@
   <url type="bugtracker">https://github.com/TitaniumOS/store/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.2" date="2026-12-02">
+      <description>
+        <p>
+          The startup crash of 0.1.1 corrected: reading the catalog died at
+          the first application description carrying an emphasised or code
+          phrase, which a stock Debian desktop's catalog does. The
+          description markup's replacement table held empty values as null
+          strings, and measuring a null one killed the worker thread that
+          reads the catalog -- the store vanished at launch. The markup
+          conversion now answers text for every markup the real catalogs
+          carry, and the reader skips what it cannot show instead of
+          assigning it: descriptions, screenshots and components without
+          the identifiers and addresses they are found by.
+        </p>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-02">
       <description>
         <p>

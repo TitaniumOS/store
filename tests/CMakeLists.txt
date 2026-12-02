@@ -26,3 +26,16 @@ add_executable(store-window-tests
 )
 target_link_libraries(store-window-tests PRIVATE store-core GTest::gtest)
 gtest_discover_tests(store-window-tests PROPERTIES LABELS scenario RESOURCE_LOCK store-window)
+
+# The description markup conversion: 0.1.1 read a null replacement from the
+# tag table as a C string inside the catalog's worker thread, and the store
+# died at the first <em> or <code> a populated catalog's description
+# carried. The conversion is pure text, so it is tested without the
+# catalog's sources, the AppStream library or the desktop around it.
+add_executable(store-description-tests
+    description/descriptiontext_test.cpp
+    ../src/catalog/descriptiontext.cpp
+)
+target_link_libraries(store-description-tests PRIVATE GTest::gtest)
+target_include_directories(store-description-tests PRIVATE ../src)
+gtest_discover_tests(store-description-tests PROPERTIES LABELS catalog)

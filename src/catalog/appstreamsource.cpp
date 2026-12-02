@@ -6,6 +6,8 @@
 #include <appstream.h>
 #include <glib.h>
 
+#include "catalog/descriptiontext.h"
+
 #include "base/logging.h"
 #include "base/thread_pool.h"
 
@@ -20,84 +22,6 @@ static LogCategory& storeLog()
 }
 
 namespace {
-
-// AppStream's description is XML markup. What an application's page needs
-// is the text: tags dropped, entities resolved, paragraphs kept as blank
-// lines, lists as lines with a leading dash.
-std::string descriptionText(const char* markup)
-{
-    if (!markup || !*markup)
-        return {};
-    std::string text = markup;
-    // Paragraph and line breaks become newlines; every other tag goes.
-    static const std::pair<const char*, const char*> kBlocks[] = {
-        {"<p>", "\n"}, {"</p>", "\n\n"}, {"<li>", "- "}, {"</li>", "\n"},
-        {"<ul>", "\n"}, {"</ul>", "\n"}, {"<ol>", "\n"}, {"</ol>", "\n"},
-        {"<em>", {}}, {"</em>", {}}, {"<code>", {}}, {"</code>", {}},
-    };
-    for (const auto& [tag, replacement] : kBlocks) {
-        size_t at = 0;
-        while ((at = text.find(tag, at)) != std::string::npos)
-            text.replace(at, strlen(tag), replacement);
-    }
-    // Any tag left over.
-    bool inTag = false;
-    std::string stripped;
-    stripped.reserve(text.size());
-    for (const char c : text) {
-        if (c == '<')
-            inTag = true;
-        else if (c == '>')
-            inTag = false;
-        else if (!inTag)
-            stripped.push_back(c);
-    }
-    // The entities AppStream's own pages use.
-    size_t at = 0;
-    while ((at = stripped.find('&', at)) != std::string::npos) {
-        const size_t end = stripped.find(';', at);
-        if (end == std::string::npos)
-            break;
-        const std::string entity = stripped.substr(at + 1, end - at - 1);
-        std::string value;
-        if (entity == "amp")
-            value = "&";
-        else if (entity == "lt")
-            value = "<";
-        else if (entity == "gt")
-            value = ">";
-        else if (entity == "quot")
-            value = "\"";
-        else if (entity == "apos")
-            value = "'";
-        if (value.empty()) {
-            at = end + 1;
-            continue;
-        }
-        stripped.replace(at, end - at + 1, value);
-        at += value.size();
-    }
-    // Three or more newlines become two; trailing spaces off the lines.
-    std::string result;
-    result.reserve(stripped.size());
-    int newlines = 0;
-    for (const char c : stripped) {
-        if (c == '\n') {
-            if (!result.empty() && result.back() == ' ')
-                result.pop_back();
-            if (++newlines <= 2)
-                result.push_back('\n');
-        } else {
-            newlines = 0;
-            result.push_back(c);
-        }
-    }
-    while (!result.empty() && (result.back() == '\n' || result.back() == ' '))
-        result.pop_back();
-    while (!result.empty() && result.front() == '\n')
-        result.erase(result.begin());
-    return result;
-}
 
 // The icon the page should show: a file the metadata names is exact, a
 // theme name is resolved by the icon theme, a remote URL is fetched
@@ -156,10 +80,15 @@ std::vector<std::string> screenshotsOf(AsComponent* component)
             AsImage* image = AS_IMAGE(g_ptr_array_index(images, j));
             if (as_image_get_kind(image) == AS_IMAGE_KIND_SOURCE)
                 continue;
+            const gchar* url = as_image_get_url(image);
+            // A screenshot image need not carry a URL; a missing one is not
+            // a candidate, and assigning it would pass null to std::string.
+            if (!url || !*url)
+                continue;
             const guint area = as_image_get_width(image) * as_image_get_height(image);
             if (area >= bestArea) {
                 bestArea = area;
-                best = as_image_get_url(image);
+                best = url;
             }
         }
         if (!best.empty())
@@ -179,7 +108,9 @@ std::vector<AppStreamComponent> readComponents()
         CF_WARNING(storeLog()) << "AppStream pool load failed: " << (error ? error->message : "?");
         return result;
     }
-    AsComponentBox* components = as_pool_get_components(pool);
+    // The box is owned by this reader (as_pool_get_components transfers
+    // it) and released when the function leaves.
+    g_autoptr(AsComponentBox) components = as_pool_get_components(pool);
     const guint count = as_component_box_len(components);
     result.reserve(count);
     for (guint i = 0; i < count; ++i) {
@@ -193,8 +124,14 @@ std::vector<AppStreamComponent> readComponents()
         const gchar* name = as_component_get_name(component);
         if (!name || !*name)
             continue;
+        // An identifier is what the catalog joins and opens by; a component
+        // without one can be neither, and assigning it would pass null to
+        // std::string.
+        const gchar* id = as_component_get_id(component);
+        if (!id || !*id)
+            continue;
         AppStreamComponent entry;
-        entry.id = as_component_get_id(component);
+        entry.id = id;
         entry.name = name;
         entry.summary = as_component_get_summary(component) ? as_component_get_summary(component) : "";
         entry.description = descriptionText(as_component_get_description(component));
@@ -218,11 +155,15 @@ std::vector<AppStreamComponent> readComponents()
         entry.screenshots = screenshotsOf(component);
 
         GPtrArray* categories = as_component_get_categories(component);
-        for (guint j = 0; categories && j < categories->len; ++j)
-            entry.categories.push_back(static_cast<const char*>(g_ptr_array_index(categories, j)));
+        for (guint j = 0; categories && j < categories->len; ++j) {
+            if (const char* category = static_cast<const char*>(g_ptr_array_index(categories, j)))
+                entry.categories.push_back(category);
+        }
         GPtrArray* keywords = as_component_get_keywords(component);
-        for (guint j = 0; keywords && j < keywords->len; ++j)
-            entry.keywords.push_back(static_cast<const char*>(g_ptr_array_index(keywords, j)));
+        for (guint j = 0; keywords && j < keywords->len; ++j) {
+            if (const char* keyword = static_cast<const char*>(g_ptr_array_index(keywords, j)))
+                entry.keywords.push_back(keyword);
+        }
 
         gchar** pkgnames = as_component_get_pkgnames(component);
         for (guint j = 0; pkgnames && pkgnames[j]; ++j)

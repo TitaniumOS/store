@@ -58,6 +58,21 @@ TEST(StoreWindowTest, StartupAnswersAndShutsDown)
         EXPECT_TRUE(catalog.byId(record->id));
 }
 
+// Closing and reopening: a window that answered is torn down -- every page,
+// the catalog's sources, the Flatpak thread -- and a second one starts the
+// whole path again. Repeated initialization must answer as the first did.
+TEST(StoreWindowTest, ClosingAndReopeningAnswersAgain)
+{
+    {
+        StoreWindow first;
+        ASSERT_TRUE(answered(first.catalog()));
+        EXPECT_NE(first.catalog().state(), Catalog::State::Loading);
+    }
+    StoreWindow second;
+    ASSERT_TRUE(answered(second.catalog()));
+    EXPECT_NE(second.catalog().state(), Catalog::State::Loading);
+}
+
 // The refresh storm: the registry's answers, the package state and the
 // Flatpak answers each rebuild the record set, one after another, while
 // the UI holds records from every one of them. Nothing a refresh does may
