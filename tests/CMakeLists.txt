@@ -33,6 +33,7 @@ gtest_discover_tests(store-window-tests PROPERTIES LABELS scenario RESOURCE_LOCK
 # carried. The conversion is pure text, so it is tested without the
 # catalog's sources, the AppStream library or the desktop around it.
 add_executable(store-description-tests
+    description/main.cpp
     description/descriptiontext_test.cpp
     ../src/catalog/descriptiontext.cpp
 )
